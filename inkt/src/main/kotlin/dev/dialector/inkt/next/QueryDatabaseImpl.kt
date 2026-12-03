@@ -53,25 +53,57 @@ class QueryDatabaseImpl : QueryDatabase {
 
     override fun <T> readTransaction(body: QueryContext.() -> T): T {
         synchronized(lock) {
-            return object : QueryContext {
-                override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V =
-                    this@QueryDatabaseImpl.query(definition, key)
-            }.body()
+            val ownerThread = Thread.currentThread()
+            var active = true
+            fun checkValid() {
+                check(active) { "Cannot use QueryContext after its transaction has ended." }
+                check(Thread.currentThread() == ownerThread) {
+                    "Transaction must be used only on the thread that started it."
+                }
+            }
+            return try {
+                object : QueryContext {
+                    override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V {
+                        checkValid()
+                        return this@QueryDatabaseImpl.query(definition, key)
+                    }
+                }.body()
+            } finally {
+                active = false
+            }
         }
     }
 
     override fun <T> writeTransaction(body: DatabaseContext.() -> T): T {
         synchronized(lock) {
-            return object : DatabaseContext {
-                override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V =
-                    this@QueryDatabaseImpl.query(definition, key)
+            val ownerThread = Thread.currentThread()
+            var active = true
+            fun checkValid() {
+                check(active) { "Cannot use DatabaseContext after its transaction has ended." }
+                check(Thread.currentThread() == ownerThread) {
+                    "Transaction must be used only on the thread that started it."
+                }
+            }
+            return try {
+                object : DatabaseContext {
+                    override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V {
+                        checkValid()
+                        return this@QueryDatabaseImpl.query(definition, key)
+                    }
 
-                override fun <K : Any, V> set(definition: QueryDefinition<K, V>, key: K, value: V) =
-                    this@QueryDatabaseImpl.set(definition, key, value)
+                    override fun <K : Any, V> set(definition: QueryDefinition<K, V>, key: K, value: V) {
+                        checkValid()
+                        this@QueryDatabaseImpl.set(definition, key, value)
+                    }
 
-                override fun <K : Any, V> remove(definition: QueryDefinition<K, V>, key: K) =
-                    this@QueryDatabaseImpl.remove(definition, key)
-            }.body()
+                    override fun <K : Any, V> remove(definition: QueryDefinition<K, V>, key: K) {
+                        checkValid()
+                        this@QueryDatabaseImpl.remove(definition, key)
+                    }
+                }.body()
+            } finally {
+                active = false
+            }
         }
     }
 
@@ -112,9 +144,8 @@ class QueryDatabaseImpl : QueryDatabase {
     /**
      * Obtains a value for a given query def and key
      */
-    private fun <K : Any, V> query(queryDef: QueryDefinition<K, V>, key: K): V = synchronized(lock) {
+    private fun <K : Any, V> query(queryDef: QueryDefinition<K, V>, key: K): V =
         fetch(QueryExecutionContextImpl(this), queryDef, key)
-    }
 
     /**
      * Obtains a value for a given query def and key using an existing QueryExecutionContext
@@ -152,7 +183,7 @@ class QueryDatabaseImpl : QueryDatabase {
             definition.execute(context, key)
         }
         // Sanity check - a query must not modify the database
-        assert(queryRevision == currentRevision) { "Database revision was modified during query execution." }
+        check(queryRevision == currentRevision) { "Database revision was modified during query execution." }
 
         val queryStorage = getQueryStorage(definition)
         val changedAt = if (storage != null && storage.value == value) {
@@ -217,15 +248,17 @@ class QueryDatabaseImpl : QueryDatabase {
     }
 
     fun print() {
-        println("=========================")
-        println("Current revision = $currentRevision")
-        storage.forEach { (query, store) ->
-            println("Query store: $query")
-            store.forEach { (key, value) ->
-                println("  $key to $value")
+        synchronized(lock) {
+            println("=========================")
+            println("Current revision = $currentRevision")
+            storage.forEach { (query, store) ->
+                println("Query store: $query")
+                store.forEach { (key, value) ->
+                    println("  $key to $value")
+                }
             }
+            println("=========================")
         }
-        println("=========================")
     }
 
     internal class QueryExecutionContextImpl(private val database: QueryDatabaseImpl) : QueryExecutionContext {
