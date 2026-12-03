@@ -13,7 +13,6 @@ dependencies {
 
 val javaLanguageVersion: String by project
 kotlin {
-    explicitApiWarning()
     jvmToolchain {
         languageVersion.set(JavaLanguageVersion.of(javaLanguageVersion))
     }

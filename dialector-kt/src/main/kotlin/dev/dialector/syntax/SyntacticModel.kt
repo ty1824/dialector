@@ -1,11 +1,11 @@
 package dev.dialector.syntax
 
-public interface RootId
+interface RootId
 
 /**
  * An abstract syntactic representation of a program.
  */
-public interface SyntacticModel {
-    public fun getRoots(): Sequence<Node>
-    public fun getRoot(id: RootId): Node?
+interface SyntacticModel {
+    fun getRoots(): Sequence<Node>
+    fun getRoot(id: RootId): Node?
 }

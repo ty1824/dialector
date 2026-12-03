@@ -5,33 +5,33 @@ import dev.dialector.syntax.NodeClassifierPredicate
 import dev.dialector.syntax.NodePredicate
 import dev.dialector.syntax.given
 
-public interface DiagnosticSeverity {
-    public object Error : DiagnosticSeverity
-    public object Warning : DiagnosticSeverity
-    public object Info : DiagnosticSeverity
-    public object Hint : DiagnosticSeverity
+interface DiagnosticSeverity {
+    object Error : DiagnosticSeverity
+    object Warning : DiagnosticSeverity
+    object Info : DiagnosticSeverity
+    object Hint : DiagnosticSeverity
 }
 
-public interface DiagnosticContext {
+interface DiagnosticContext {
     /**
      * Registers a diagnostic for the given node.
      */
-    public fun diagnostic(message: String, node: Node, severity: DiagnosticSeverity = DiagnosticSeverity.Error)
+    fun diagnostic(message: String, node: Node, severity: DiagnosticSeverity = DiagnosticSeverity.Error)
 }
 
 context(context: DiagnosticContext)
-public fun diagnostic(message: String, node: Node, severity: DiagnosticSeverity = DiagnosticSeverity.Error) {
+fun diagnostic(message: String, node: Node, severity: DiagnosticSeverity = DiagnosticSeverity.Error) {
     context.diagnostic(message, node, severity)
 }
 
 /**
  * A rule that produces diagnostics for nodes matching a [NodePredicate]
  */
-public interface DiagnosticRule<T : Node, C> {
-    public val isValidFor: NodePredicate<T, C>
-    public val diagnostics: context(DiagnosticContext) C.(node: T) -> Unit
+interface DiagnosticRule<T : Node, C> {
+    val isValidFor: NodePredicate<T, C>
+    val diagnostics: context(DiagnosticContext) C.(node: T) -> Unit
 
-    public operator fun invoke(node: Node, context: C, diagnosticContext: DiagnosticContext) {
+    operator fun invoke(node: Node, context: C, diagnosticContext: DiagnosticContext) {
         @Suppress("UNCHECKED_CAST")
         if (isValidFor(node, context)) diagnostics(diagnosticContext, context, node as T)
     }
@@ -43,7 +43,7 @@ public interface DiagnosticRule<T : Node, C> {
  * @param T The node type being checked.
  * @param C The [DiagnosticContext] type
  */
-public infix fun <T : Node, C> NodePredicate<T, C>.check(
+infix fun <T : Node, C> NodePredicate<T, C>.check(
     check: context(DiagnosticContext) C.(node: T) -> Unit,
 ): DiagnosticRule<T, C> =
     object : DiagnosticRule<T, C> {

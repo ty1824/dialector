@@ -15,75 +15,75 @@ import kotlin.reflect.KProperty
  * Every node maintains a reference to its parent, which is null if the node is a root or has not been added to another
  * node.
  */
-public interface Node {
+interface Node {
     /**
      * The parent of this [Node]. If null, this node represents the root of an AST, but may not be a top-level root.
      */
-    public var parent: Node?
+    var parent: Node?
 
     /**
      * Properties are value-based members of a [Node].
      * These represent any arbitrary data, but should not include other nodes.
      */
-    public val properties: Map<String, Any?>
+    val properties: Map<String, Any?>
 
     /**
      * Children are other [Node]s that are "owned" by this [Node].
      */
-    public val children: Map<String, List<Node>>
+    val children: Map<String, List<Node>>
 
     /**
      * References point to other [Node]s in the program graph.
      */
-    public val references: Map<String, NodeReference<*>?>
+    val references: Map<String, NodeReference<*>?>
 
     /**
      * A debug-friendly string representation for this node.
      *
      * This is provided as interfaces (used to define `Node` subtypes) cannot override `toString themselves.
      */
-    public fun toDebugString(): String = "${this::class.simpleName}@${System.identityHashCode(this)}"
+    fun toDebugString(): String = "${this::class.simpleName}@${System.identityHashCode(this)}"
 }
 
-public fun interface ReferenceResolver {
-    public fun resolveTarget(reference: NodeReference<*>): Any?
+fun interface ReferenceResolver {
+    fun resolveTarget(reference: NodeReference<*>): Any?
 }
 
 /**
  * Resolve a reference using this resolver. If the resolved target is not of the correct type, returns null.
  */
-public inline fun <reified T : Node> ReferenceResolver.resolve(reference: NodeReference<T>): T? =
+inline fun <reified T : Node> ReferenceResolver.resolve(reference: NodeReference<T>): T? =
     resolveTarget(reference) as? T
 
 /**
  * Resolve a reference using this resolver. If the resolved target is not of the correct type, returns null.
  */
 context(resolver: ReferenceResolver)
-public inline fun <reified T : Node> NodeReference<T>.resolveTarget(): T? =
+inline fun <reified T : Node> NodeReference<T>.resolveTarget(): T? =
     resolver.resolveTarget(this) as? T
 
 /**
  * A reference to another [Node]. References must be resolved by an external resolver.
  */
-public interface NodeReference<T : Node> {
+interface NodeReference<T : Node> {
     /**
      * The [Node] owning this reference
      */
-    public val sourceNode: Node
+    val sourceNode: Node
 
     /**
      * The relation (property) defining this reference
      * TODO: Refactor to a string
      */
-    public val relation: KProperty<NodeReference<T>?>
+    val relation: KProperty<NodeReference<T>?>
 
     /**
      * The identifier of the target [Node]
      */
-    public val targetIdentifier: String
+    val targetIdentifier: String
 }
 
-public class NodeReferenceImpl<T : Node>(
+class NodeReferenceImpl<T : Node>(
     override val sourceNode: Node,
     override val relation: KProperty<NodeReference<T>?>,
     override val targetIdentifier: String,
@@ -108,22 +108,22 @@ public class NodeReferenceImpl<T : Node>(
 /**
  * Retrieves the root of the tree containing this node.
  */
-public fun Node.getRoot(): Node = parent?.getRoot() ?: this
+fun Node.getRoot(): Node = parent?.getRoot() ?: this
 
 /**
  * Retrieves all children of this node.
  */
-public fun Node.getAllChildren(): List<Node> = children.values.flatten()
+fun Node.getAllChildren(): List<Node> = children.values.flatten()
 
 /**
  * Retrieves all references from this node.
  */
-public fun Node.getAllReferences(): List<NodeReference<*>> = references.values.filterNotNull().toList()
+fun Node.getAllReferences(): List<NodeReference<*>> = references.values.filterNotNull().toList()
 
 /**
  * Returns a sequence that iterates through all descendants of this node in a breadth-first traversal.
  */
-public fun Node.getAllDescendants(inclusive: Boolean = false): Sequence<Node> = sequence {
+fun Node.getAllDescendants(inclusive: Boolean = false): Sequence<Node> = sequence {
     val node = this@getAllDescendants
     if (inclusive) { yield(node) }
     val current: MutableList<Node> = node.getAllChildren().toMutableList()
@@ -138,13 +138,13 @@ public fun Node.getAllDescendants(inclusive: Boolean = false): Sequence<Node> = 
  * Returns a sequence that iterates through all descendants of this node in a breadth-first traversal, filtered by
  * the given type.
  */
-public inline fun <reified T : Node> Node.getDescendants(inclusive: Boolean = false): Sequence<T> =
+inline fun <reified T : Node> Node.getDescendants(inclusive: Boolean = false): Sequence<T> =
     this.getAllDescendants(inclusive).filterIsInstance<T>()
 
 /**
  * Returns a sequence that iterates through all ancestors of this node.
  */
-public fun Node.getAllAncestors(inclusive: Boolean = false): Sequence<Node> = sequence {
+fun Node.getAllAncestors(inclusive: Boolean = false): Sequence<Node> = sequence {
     val node = this@getAllAncestors
     if (inclusive) { yield(node) }
     var current: Node? = node.parent
@@ -157,5 +157,5 @@ public fun Node.getAllAncestors(inclusive: Boolean = false): Sequence<Node> = se
 /**
  * Returns a sequence that iterates through all ancestors of this node filtered by the given type.
  */
-public inline fun <reified T : Node> Node.getAncestors(inclusive: Boolean = false): Sequence<T> =
+inline fun <reified T : Node> Node.getAncestors(inclusive: Boolean = false): Sequence<T> =
     this.getAllAncestors(inclusive).filterIsInstance<T>()

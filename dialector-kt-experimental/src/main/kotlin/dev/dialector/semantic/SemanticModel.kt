@@ -11,12 +11,12 @@ interface Scope
 /**
  * Maintains semantic information relating to a [SyntacticModel]
  */
-public interface SemanticModel {
-    public val typeLattice: TypeLattice
+interface SemanticModel {
+    val typeLattice: TypeLattice
 
-    public fun typeOf(node: Node): Type?
+    fun typeOf(node: Node): Type?
 
-    public fun scopeFor(node: Node): Scope?
+    fun scopeFor(node: Node): Scope?
 
-    public fun resolve(reference: NodeReference<*>): Node?
+    fun resolve(reference: NodeReference<*>): Node?
 }

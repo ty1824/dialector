@@ -33,13 +33,13 @@ import dev.dialector.cst.schema.TokenSchema
  * from a [CstSchema], supporting value classes (`KModifier.VALUE` + `@JvmInline`)
  * and Kotlin context parameters (`context(tree: ConcreteSyntaxTree)`).
  */
-public class CstKotlinPoetGenerator(
-    public val config: CstGeneratorConfig = CstGeneratorConfig(),
+class CstKotlinPoetGenerator(
+    val config: CstGeneratorConfig = CstGeneratorConfig(),
 ) {
     /**
      * Generates all KotlinPoet [FileSpec]s for the given [schema].
      */
-    public fun generateFileSpecs(schema: CstSchema): List<FileSpec> {
+    fun generateFileSpecs(schema: CstSchema): List<FileSpec> {
         schema.validate()
         val specs = mutableListOf<FileSpec>()
         specs.add(generateKindsFileSpec(schema))
@@ -54,7 +54,7 @@ public class CstKotlinPoetGenerator(
     // 1. `<Schema>Kinds.kt`
     // =========================================================================
 
-    public fun generateKindsFileSpec(schema: CstSchema): FileSpec {
+    fun generateKindsFileSpec(schema: CstSchema): FileSpec {
         val fileBuilder = FileSpec.builder(schema.packageName, "${schema.name}Kinds")
             .indent("    ")
 
@@ -369,7 +369,7 @@ public class CstKotlinPoetGenerator(
     // 2. `<Schema>Syntax.kt`
     // =========================================================================
 
-    public fun generateSyntaxFileSpec(schema: CstSchema): FileSpec {
+    fun generateSyntaxFileSpec(schema: CstSchema): FileSpec {
         val fileBuilder = FileSpec.builder(schema.packageName, "${schema.name}Syntax")
             .indent("    ")
 
@@ -1192,7 +1192,7 @@ public class CstKotlinPoetGenerator(
     // 3. `<Schema>Extensions.kt`
     // =========================================================================
 
-    public fun generateExtensionsFileSpec(schema: CstSchema): FileSpec {
+    fun generateExtensionsFileSpec(schema: CstSchema): FileSpec {
         val fileBuilder = FileSpec.builder(schema.packageName, "${schema.name}Extensions")
             .indent("    ")
 

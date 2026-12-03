@@ -61,7 +61,7 @@ class SampleSemanticSystem {
             variable
         }
 
-    public fun getRuleContext(): SemanticRuleContext = object : SemanticRuleContext {
+    fun getRuleContext(): SemanticRuleContext = object : SemanticRuleContext {
         override var node: Node? = null
 
         override fun scope(name: String): ScopeVariable {

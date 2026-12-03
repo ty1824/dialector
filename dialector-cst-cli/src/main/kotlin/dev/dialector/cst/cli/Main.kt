@@ -23,7 +23,7 @@ import java.io.File
 /**
  * Root command for the Dialector CST CLI (`dialector-cst`).
  */
-public class DialectorCstCli : CliktCommand(name = "dialector-cst") {
+class DialectorCstCli : CliktCommand(name = "dialector-cst") {
     init {
         subcommands(
             GenerateCommand(),
@@ -40,7 +40,7 @@ public class DialectorCstCli : CliktCommand(name = "dialector-cst") {
 /**
  * Subcommand that parses `.cst` schema files/directories and generates Kotlin CST source files.
  */
-public class GenerateCommand : CliktCommand(name = "generate") {
+class GenerateCommand : CliktCommand(name = "generate") {
     override fun help(context: Context): String =
         "Generate CST Kotlin source files from .cst schema files or directories."
 
@@ -164,7 +164,7 @@ public class GenerateCommand : CliktCommand(name = "generate") {
 /**
  * Subcommand that parses and validates `.cst` schema files without writing code.
  */
-public class ValidateCommand : CliktCommand(name = "validate") {
+class ValidateCommand : CliktCommand(name = "validate") {
     override fun help(context: Context): String =
         "Parse and validate .cst schema files or directories."
 
@@ -226,7 +226,7 @@ public class ValidateCommand : CliktCommand(name = "validate") {
 /**
  * Discovers all `.cst` files from a list of input files or directories in deterministic order.
  */
-public fun collectCstFiles(inputs: Iterable<File>): List<File> {
+fun collectCstFiles(inputs: Iterable<File>): List<File> {
     val result = linkedSetOf<File>()
     for (input in inputs) {
         if (input.isFile) {
@@ -244,7 +244,7 @@ public fun collectCstFiles(inputs: Iterable<File>): List<File> {
 /**
  * Parses and validates a single `.cst` file into a [CstSchema].
  */
-public fun parseCstFile(
+fun parseCstFile(
     file: File,
     schemaNameOverride: String? = null,
     packageNameOverride: String? = null,
@@ -270,7 +270,7 @@ public fun parseCstFile(
 /**
  * Parses a `.cst` file and runs [CstCodeGenerator.generate] on the resulting schema.
  */
-public fun compileCstFile(
+fun compileCstFile(
     file: File,
     outputDir: File,
     generator: CstCodeGenerator = CstCodeGenerator(),
@@ -288,11 +288,11 @@ public fun compileCstFile(
 /**
  * Result of a batch CST code generation execution.
  */
-public data class CstBatchGenerationResult(
-    public val generatedFiles: List<File>,
-    public val errors: List<String>,
+data class CstBatchGenerationResult(
+    val generatedFiles: List<File>,
+    val errors: List<String>,
 ) {
-    public val isSuccess: Boolean get() = errors.isEmpty()
+    val isSuccess: Boolean get() = errors.isEmpty()
 }
 
 /**
@@ -306,7 +306,7 @@ public data class CstBatchGenerationResult(
  * @param onProgress Optional callback invoked after each file is compiled.
  * @return [CstBatchGenerationResult] containing written files and collected diagnostic errors (if any).
  */
-public fun generateCstSources(
+fun generateCstSources(
     files: Iterable<File>,
     outputDir: File,
     config: CstGeneratorConfig = CstGeneratorConfig(),
@@ -348,6 +348,6 @@ public fun generateCstSources(
     )
 }
 
-public fun main(args: Array<String>) {
+fun main(args: Array<String>) {
     DialectorCstCli().main(args)
 }

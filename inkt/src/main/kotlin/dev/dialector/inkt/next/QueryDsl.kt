@@ -6,32 +6,32 @@ import kotlin.properties.ReadOnlyProperty
 /**
  * A query that can be incrementalized by a QueryDatabase.
  */
-public interface QueryDefinition<K : Any, V> {
-    public val name: String
+interface QueryDefinition<K : Any, V> {
+    val name: String
 
     /**
      * Runs the logic for this query directly. Will not perform any caching.
      */
-    public fun execute(context: QueryContext, key: K): V
+    fun execute(context: QueryContext, key: K): V
 }
 
 /**
  * A context that provides the ability to run queries.
  */
-public interface QueryContext {
+interface QueryContext {
     /**
      * Runs a query for the given input.
      */
-    public fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V
+    fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V
 
     /**
      * Runs a no-argument query for the given input.
      */
-    public fun <V> query(definition: QueryDefinition<Unit, V>): V = query(definition, Unit)
+    fun <V> query(definition: QueryDefinition<Unit, V>): V = query(definition, Unit)
 }
 
-public typealias QueryFunction<K, V> = QueryContext.(K) -> V
-public typealias NoArgQueryFunction<V> = QueryContext.() -> V
+typealias QueryFunction<K, V> = QueryContext.(K) -> V
+typealias NoArgQueryFunction<V> = QueryContext.() -> V
 
 /**
  * Defines a query with the given implementation.
@@ -42,7 +42,7 @@ public typealias NoArgQueryFunction<V> = QueryContext.() -> V
  * If you want a property to always return null if an explicit value has not been set, define the implementation to
  * return null.
  */
-public fun <K : Any, V> defineQuery(
+fun <K : Any, V> defineQuery(
     name: String? = null,
     implementation: QueryFunction<K, V>? = null,
 ): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, QueryDefinition<K, V>>> =
@@ -57,7 +57,7 @@ public fun <K : Any, V> defineQuery(
  * If you want a property to always return null if an explicit value has not been set, define the implementation to
  * return null.
  */
-public fun <V> defineQuery(
+fun <V> defineQuery(
     name: String? = null,
     implementation: NoArgQueryFunction<V>? = null,
 ): PropertyDelegateProvider<Any?, ReadOnlyProperty<Any?, QueryDefinition<Unit, V>>> =
