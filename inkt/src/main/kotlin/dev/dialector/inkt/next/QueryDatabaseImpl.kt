@@ -21,8 +21,7 @@ internal data class DerivedValue<V>(
 
 internal class QueryFrame<K : Any>(
     val queryKey: QueryKey<K, *>,
-    var maxRevision: Int = 0,
-    val dependencies: MutableList<QueryKey<*, *>> = mutableListOf(),
+    val dependencies: MutableSet<QueryKey<*, *>> = linkedSetOf(),
 )
 
 internal interface QueryExecutionContext : QueryContext {
@@ -30,14 +29,20 @@ internal interface QueryExecutionContext : QueryContext {
     fun popFrame(): QueryFrame<*>
 
     /**
-     * Adds a dependency and adds its changedAt revision to the current frame.
+     * Adds a dependency to the current frame.
      */
-    fun addDependency(key: QueryKey<*, *>, revision: Int)
+    fun addDependency(key: QueryKey<*, *>)
 }
 
 internal inline fun <T> QueryExecutionContext.withFrame(key: QueryKey<*, *>, block: () -> T): Pair<T, QueryFrame<*>> {
     pushFrame(key)
-    return block() to popFrame()
+    lateinit var frame: QueryFrame<*>
+    val result = try {
+        block()
+    } finally {
+        frame = popFrame()
+    }
+    return result to frame
 }
 
 class QueryDatabaseImpl : QueryDatabase {
@@ -48,25 +53,57 @@ class QueryDatabaseImpl : QueryDatabase {
 
     override fun <T> readTransaction(body: QueryContext.() -> T): T {
         synchronized(lock) {
-            return object : QueryContext {
-                override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V =
-                    this@QueryDatabaseImpl.query(definition, key)
-            }.body()
+            val ownerThread = Thread.currentThread()
+            var active = true
+            fun checkValid() {
+                check(active) { "Cannot use QueryContext after its transaction has ended." }
+                check(Thread.currentThread() == ownerThread) {
+                    "Transaction must be used only on the thread that started it."
+                }
+            }
+            return try {
+                object : QueryContext {
+                    override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V {
+                        checkValid()
+                        return this@QueryDatabaseImpl.query(definition, key)
+                    }
+                }.body()
+            } finally {
+                active = false
+            }
         }
     }
 
     override fun <T> writeTransaction(body: DatabaseContext.() -> T): T {
         synchronized(lock) {
-            return object : DatabaseContext {
-                override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V =
-                    this@QueryDatabaseImpl.query(definition, key)
+            val ownerThread = Thread.currentThread()
+            var active = true
+            fun checkValid() {
+                check(active) { "Cannot use DatabaseContext after its transaction has ended." }
+                check(Thread.currentThread() == ownerThread) {
+                    "Transaction must be used only on the thread that started it."
+                }
+            }
+            return try {
+                object : DatabaseContext {
+                    override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V {
+                        checkValid()
+                        return this@QueryDatabaseImpl.query(definition, key)
+                    }
 
-                override fun <K : Any, V> set(definition: QueryDefinition<K, V>, key: K, value: V) =
-                    this@QueryDatabaseImpl.set(definition, key, value)
+                    override fun <K : Any, V> set(definition: QueryDefinition<K, V>, key: K, value: V) {
+                        checkValid()
+                        this@QueryDatabaseImpl.set(definition, key, value)
+                    }
 
-                override fun <K : Any, V> remove(definition: QueryDefinition<K, V>, key: K) =
-                    this@QueryDatabaseImpl.remove(definition, key)
-            }.body()
+                    override fun <K : Any, V> remove(definition: QueryDefinition<K, V>, key: K) {
+                        checkValid()
+                        this@QueryDatabaseImpl.remove(definition, key)
+                    }
+                }.body()
+            } finally {
+                active = false
+            }
         }
     }
 
@@ -74,23 +111,33 @@ class QueryDatabaseImpl : QueryDatabase {
     private fun <K : Any, V> getQueryStorage(query: QueryDefinition<K, V>): MutableMap<K, Value<V>> =
         storage.computeIfAbsent(query) { mutableMapOf<K, Value<V>>() } as MutableMap<K, Value<V>>
 
-    private fun <K : Any, V> get(queryKey: QueryKey<K, V>): Value<V>? = getQueryStorage(queryKey.queryDef)[queryKey.key]
+    @Suppress("UNCHECKED_CAST")
+    private fun <K : Any, V> getQueryStorageOrNull(query: QueryDefinition<K, V>): MutableMap<K, Value<V>>? =
+        storage[query] as MutableMap<K, Value<V>>?
+
+    private fun <K : Any, V> get(queryKey: QueryKey<K, V>): Value<V>? =
+        getQueryStorageOrNull(queryKey.queryDef)?.get(queryKey.key)
+
+    private fun nextRevision(): Int {
+        check(currentRevision < Int.MAX_VALUE) { "Database revision overflow." }
+        return ++currentRevision
+    }
 
     private fun <K : Any, V> set(inputDef: QueryDefinition<K, V>, key: K, value: V) {
         val queryStorage = getQueryStorage(inputDef)
         when (val currentValue = queryStorage[key]) {
-            null -> queryStorage[key] = InputValue(value, ++currentRevision)
+            null -> queryStorage[key] = InputValue(value, nextRevision())
             is InputValue -> {
                 // Only register a change if the value actually has changed
                 if (currentValue.value != value) {
                     currentValue.value = value
-                    currentValue.changedAt = ++currentRevision
+                    currentValue.changedAt = nextRevision()
                 }
             }
             else -> {
                 // If the new input value is equivalent to the existing value, backdate it.
                 val revision = if (currentValue.value != value) {
-                    ++currentRevision
+                    nextRevision()
                 } else {
                     currentValue.changedAt
                 }
@@ -100,33 +147,28 @@ class QueryDatabaseImpl : QueryDatabase {
     }
 
     private fun <K : Any, V> remove(inputDef: QueryDefinition<K, V>, key: K) {
-        getQueryStorage(inputDef).remove(key)
-        ++currentRevision
+        if (getQueryStorageOrNull(inputDef)?.remove(key) != null) {
+            nextRevision()
+        }
     }
 
     /**
      * Obtains a value for a given query def and key
      */
-    private fun <K : Any, V> query(queryDef: QueryDefinition<K, V>, key: K): V = synchronized(lock) {
+    private fun <K : Any, V> query(queryDef: QueryDefinition<K, V>, key: K): V =
         fetch(QueryExecutionContextImpl(this), queryDef, key)
-    }
 
     /**
      * Obtains a value for a given query def and key using an existing QueryExecutionContext
      */
     private fun <K : Any, V> fetch(context: QueryExecutionContext, queryDef: QueryDefinition<K, V>, key: K): V {
         val queryKey = QueryKey(queryDef, key)
-        val queryStorage = getQueryStorage(queryDef)
 
-        return when (val existingValue = queryStorage[key]) {
-            is InputValue<V> -> {
-                context.addDependency(queryKey, existingValue.changedAt)
-                existingValue.value
-            }
+        val result = when (val existingValue = getQueryStorageOrNull(queryDef)?.get(key)) {
+            is InputValue<V> -> existingValue.value
 
             is DerivedValue<V> -> {
                 if (verify(context, existingValue)) {
-                    context.addDependency(queryKey, existingValue.changedAt)
                     existingValue.value
                 } else {
                     execute(context, queryKey, existingValue)
@@ -135,6 +177,9 @@ class QueryDatabaseImpl : QueryDatabase {
 
             null -> execute(context, queryKey)
         }
+
+        context.addDependency(queryKey)
+        return result
     }
 
     private fun <K : Any, V> execute(
@@ -148,14 +193,14 @@ class QueryDatabaseImpl : QueryDatabase {
             definition.execute(context, key)
         }
         // Sanity check - a query must not modify the database
-        assert(queryRevision == currentRevision) { "Database revision was modified during query execution." }
+        check(queryRevision == currentRevision) { "Database revision was modified during query execution." }
 
         val queryStorage = getQueryStorage(definition)
-        val changedAt = if (storage?.value != null && storage.value == value) {
+        val changedAt = if (storage != null && storage.value == value) {
             // If the new value is equivalent to the previous value, backdate to the previous value's changedAt
             storage.changedAt
         } else {
-            frame.maxRevision
+            queryRevision
         }
         queryStorage[key] = DerivedValue(value, frame.dependencies.toList(), queryRevision, changedAt)
 
@@ -176,9 +221,7 @@ class QueryDatabaseImpl : QueryDatabase {
         val noDepsChanged = value.dependencies.none { dep ->
             // If the dependency exists, check if it may have changed.
             // If it does not exist, it has "changed" (likely removed) and thus must be recomputed.
-            get(dep)?.let {
-                maybeChangedAfter(context, dep, it, value.verifiedAt)
-            } ?: true
+            maybeChangedAfter(context, dep, value.verifiedAt)
         }
 
         return if (noDepsChanged) {
@@ -192,32 +235,40 @@ class QueryDatabaseImpl : QueryDatabase {
     /**
      * Checks if a value may have changed as of the given revision.
      */
-    private fun maybeChangedAfter(
+    private fun <K : Any, V> maybeChangedAfter(
         context: QueryExecutionContext,
-        key: QueryKey<*, *>,
-        value: Value<*>,
+        key: QueryKey<K, V>,
         asOfRevision: Int,
     ): Boolean {
-        // If the value is not derived (is an input) or is a verified derived value, return if it has changed
-        if (value !is DerivedValue<*> || verify(context, value)) {
-            return value.changedAt > asOfRevision
+        val value = get(key) ?: return true
+
+        // If this dependency already changed after asOfRevision, the caller is definitely stale.
+        if (value.changedAt > asOfRevision) {
+            return true
+        }
+
+        // If the value is not derived (is an input) or is a verified derived value, it hasn't changed.
+        if (value !is DerivedValue<V> || verify(context, value)) {
+            return false
         }
 
         // If the value is not verified, re-run and check if it produces the same result.
-        val newValue = execute(context, key)
+        val newValue = execute(context, key, value)
         return value.value != newValue
     }
 
     fun print() {
-        println("=========================")
-        println("Current revision = $currentRevision")
-        storage.forEach { (query, store) ->
-            println("Query store: $query")
-            store.forEach { (key, value) ->
-                println("  $key to $value")
+        synchronized(lock) {
+            println("=========================")
+            println("Current revision = $currentRevision")
+            storage.forEach { (query, store) ->
+                println("Query store: $query")
+                store.forEach { (key, value) ->
+                    println("  $key to $value")
+                }
             }
+            println("=========================")
         }
-        println("=========================")
     }
 
     internal class QueryExecutionContextImpl(private val database: QueryDatabaseImpl) : QueryExecutionContext {
@@ -237,24 +288,11 @@ class QueryDatabaseImpl : QueryDatabase {
             queryStack.add(QueryFrame(key))
         }
 
-        override fun popFrame(): QueryFrame<*> {
-            val endedFrame = queryStack.removeLast()
-            queryStack.lastOrNull()?.let { priorFrame ->
-                // the completed query is a dependency of the one above it
-                priorFrame.dependencies += endedFrame.queryKey
-                if (priorFrame.maxRevision < endedFrame.maxRevision) {
-                    priorFrame.maxRevision = endedFrame.maxRevision
-                }
-            }
-            return endedFrame
-        }
+        override fun popFrame(): QueryFrame<*> = queryStack.removeLast()
 
-        override fun addDependency(key: QueryKey<*, *>, revision: Int) {
+        override fun addDependency(key: QueryKey<*, *>) {
             queryStack.lastOrNull()?.let { frame ->
                 frame.dependencies += key
-                if (frame.maxRevision < revision) {
-                    frame.maxRevision = revision
-                }
             }
         }
     }
