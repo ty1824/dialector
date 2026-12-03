@@ -40,13 +40,13 @@ internal inline fun <T> QueryExecutionContext.withFrame(key: QueryKey<*, *>, blo
     return block() to popFrame()
 }
 
-public class QueryDatabaseImpl : QueryDatabase {
+class QueryDatabaseImpl : QueryDatabase {
     private val storage: MutableMap<QueryDefinition<*, *>, MutableMap<*, out Value<*>>> = mutableMapOf()
     private var currentRevision = 0
 
     private val lock = Any()
 
-    public override fun <T> readTransaction(body: QueryContext.() -> T): T {
+    override fun <T> readTransaction(body: QueryContext.() -> T): T {
         synchronized(lock) {
             return object : QueryContext {
                 override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V =
@@ -55,7 +55,7 @@ public class QueryDatabaseImpl : QueryDatabase {
         }
     }
 
-    public override fun <T> writeTransaction(body: DatabaseContext.() -> T): T {
+    override fun <T> writeTransaction(body: DatabaseContext.() -> T): T {
         synchronized(lock) {
             return object : DatabaseContext {
                 override fun <K : Any, V> query(definition: QueryDefinition<K, V>, key: K): V =
@@ -208,7 +208,7 @@ public class QueryDatabaseImpl : QueryDatabase {
         return value.value != newValue
     }
 
-    public fun print() {
+    fun print() {
         println("=========================")
         println("Current revision = $currentRevision")
         storage.forEach { (query, store) ->

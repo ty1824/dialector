@@ -56,12 +56,12 @@ import dev.dialector.cst.schema.dsl.gen.asSchemaFileOrNone
  * - [parse] runs both phases in one step.
  * - [selfHostedSchema] returns the [CstSchema] of `CstSchemaDsl` itself parsed from [CST_SCHEMA_DSL_SOURCE].
  */
-public object CstSchemaParser {
+object CstSchemaParser {
 
     /**
      * The canonical `.cst` source defining the `CstSchemaDsl` language itself.
      */
-    public val CST_SCHEMA_DSL_SOURCE: String = """
+    val CST_SCHEMA_DSL_SOURCE: String = """
 // Self-hosting CST Schema specification for the Dialector `.cst` Schema DSL.
 schema CstSchemaDsl
 package dev.dialector.cst.schema.dsl.gen
@@ -223,7 +223,7 @@ node Annotation {
     /**
      * Parses a `.cst` schema definition string into a validated [CstSchema].
      */
-    public fun parse(
+    fun parse(
         source: String,
         defaultSchemaName: String = "DialectorCst",
         defaultPackageName: String = "dev.dialector.cst.generated",
@@ -245,12 +245,12 @@ node Annotation {
     /**
      * Returns the self-hosted [CstSchema] for `CstSchemaDsl` by parsing [CST_SCHEMA_DSL_SOURCE].
      */
-    public fun selfHostedSchema(): CstSchema = parse(CST_SCHEMA_DSL_SOURCE)
+    fun selfHostedSchema(): CstSchema = parse(CST_SCHEMA_DSL_SOURCE)
 
     /**
      * Lexes and parses `.cst` source text into a lossless [ConcreteSyntaxTree] using `CstSchemaDsl` node & token kinds.
      */
-    public fun parseToCst(source: String): ConcreteSyntaxTree {
+    fun parseToCst(source: String): ConcreteSyntaxTree {
         val rawTokens = tokenize(source)
         val builder = ConcreteSyntaxBuilder(schema = CstSchemaDslSchema)
         val parser = DslParser(source, rawTokens, builder)
@@ -262,7 +262,7 @@ node Annotation {
      * Extracts a semantic [CstSchema] from a [ConcreteSyntaxTree] produced by [parseToCst],
      * using the generated `CstSchemaDsl` value-class handles and context parameters.
      */
-    public fun extractSchema(
+    fun extractSchema(
         cst: ConcreteSyntaxTree,
         defaultSchemaName: String = "DialectorCst",
         defaultPackageName: String = "dev.dialector.cst.generated",

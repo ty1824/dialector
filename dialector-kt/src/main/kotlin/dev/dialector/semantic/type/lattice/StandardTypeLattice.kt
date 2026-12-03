@@ -5,13 +5,13 @@ import dev.dialector.semantic.type.Type
 import dev.dialector.util.Cache
 import dev.dialector.util.lraCache
 
-public object AnyType : IdentityType("any")
-public object NoneType : IdentityType("none")
+object AnyType : IdentityType("any")
+object NoneType : IdentityType("none")
 
-public data class AndType(val members: Set<Type>) : Type
-public data class OrType(val members: Set<Type>) : Type
+data class AndType(val members: Set<Type>) : Type
+data class OrType(val members: Set<Type>) : Type
 
-public class StandardTypeLattice<C>(
+class StandardTypeLattice<C>(
     supertypeRelations: Collection<SupertypeRelation<*, C>>,
     subtypeRules: Collection<SupertypeRule<C>>,
     override val topType: Type = AnyType,
@@ -46,7 +46,7 @@ public class StandardTypeLattice<C>(
         return candidate == other
     }
 
-    public fun leastCommonSupertypes(types: Iterable<Type>, context: C): Set<Type> {
+    fun leastCommonSupertypes(types: Iterable<Type>, context: C): Set<Type> {
         assert(!types.none()) { "May not call leastCommonSupertypes without at least one argument type" }
 
         val initialTypes = types.asSequence().filterRedundantSubtypes(context).toList()

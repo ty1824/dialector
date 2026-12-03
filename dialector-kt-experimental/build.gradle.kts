@@ -15,7 +15,6 @@ dependencies {
 }
 
 kotlin {
-    explicitApiWarning()
     jvmToolchain {
         languageVersion.set(JavaLanguageVersion.of(17))
     }

@@ -7,14 +7,14 @@ package dev.dialector.syntax
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)
 @DslMarker
-public annotation class ModelConstructorDsl
+annotation class ModelConstructorDsl
 
 /**
  * Indicates that the target class defines the structure of a [Node]
  */
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.CLASS)
-public annotation class NodeDefinition(
+annotation class NodeDefinition(
     /**
      * Determines whether this node should be instantiable or not.
      */
@@ -26,7 +26,7 @@ public annotation class NodeDefinition(
  */
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.PROPERTY)
-public annotation class Property(
+annotation class Property(
     /**
      * Indicates that this property has a default value defined. A generated builder
      * use the default if no value was assigned.
@@ -39,11 +39,11 @@ public annotation class Property(
  */
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.PROPERTY)
-public annotation class Child
+annotation class Child
 
 /**
  * Represents a reference to another node in the model.
  */
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.PROPERTY)
-public annotation class Reference
+annotation class Reference

@@ -8,32 +8,32 @@ import java.nio.file.Path
 /**
  * Configuration options for CST code generation.
  */
-public data class CstGeneratorConfig(
-    public val generateTokenHandles: Boolean = true,
-    public val generateCategoryHandles: Boolean = true,
-    public val generateDebugHelpers: Boolean = true,
-    public val generateBuilderExtensions: Boolean = true,
-    public val generateNavigators: Boolean = true,
-    public val generateValidators: Boolean = true,
-    public val nodeSuffix: String = "Syntax",
-    public val categorySuffix: String = "Syntax",
-    public val tokenSuffix: String = "Token",
-    public val tokenCategorySuffix: String = "Token",
+data class CstGeneratorConfig(
+    val generateTokenHandles: Boolean = true,
+    val generateCategoryHandles: Boolean = true,
+    val generateDebugHelpers: Boolean = true,
+    val generateBuilderExtensions: Boolean = true,
+    val generateNavigators: Boolean = true,
+    val generateValidators: Boolean = true,
+    val nodeSuffix: String = "Syntax",
+    val categorySuffix: String = "Syntax",
+    val tokenSuffix: String = "Token",
+    val tokenCategorySuffix: String = "Token",
 )
 
 /**
  * Represents a single generated Kotlin source file backed by a KotlinPoet [FileSpec].
  */
-public data class GeneratedSourceFile(
-    public val fileName: String,
-    public val packageName: String,
-    public val content: String,
-    public val fileSpec: FileSpec? = null,
+data class GeneratedSourceFile(
+    val fileName: String,
+    val packageName: String,
+    val content: String,
+    val fileSpec: FileSpec? = null,
 ) {
     /**
      * Writes this file into the target source [directory].
      */
-    public fun writeTo(directory: File): File {
+    fun writeTo(directory: File): File {
         val packageDir = if (packageName.isEmpty()) {
             directory
         } else {
@@ -48,39 +48,39 @@ public data class GeneratedSourceFile(
     /**
      * Writes this file into the target source [directory].
      */
-    public fun writeTo(directory: Path): Path =
+    fun writeTo(directory: Path): Path =
         writeTo(directory.toFile()).toPath()
 }
 
 /**
  * Result bundle containing all generated files from a [CstSchema].
  */
-public data class CstGeneratorResult(
-    public val files: List<GeneratedSourceFile>,
-    public val schema: CstSchema,
+data class CstGeneratorResult(
+    val files: List<GeneratedSourceFile>,
+    val schema: CstSchema,
 ) {
     /**
      * Returns the underlying KotlinPoet [FileSpec]s for all generated files.
      */
-    public val fileSpecs: List<FileSpec>
+    val fileSpecs: List<FileSpec>
         get() = files.mapNotNull { it.fileSpec }
 
     /**
      * Writes all generated files into the target source [directory].
      */
-    public fun writeTo(directory: File): List<File> =
+    fun writeTo(directory: File): List<File> =
         files.map { it.writeTo(directory) }
 
     /**
      * Writes all generated files into the target source [directory].
      */
-    public fun writeTo(directory: Path): List<Path> =
+    fun writeTo(directory: Path): List<Path> =
         writeTo(directory.toFile()).map { it.toPath() }
 
     /**
      * Returns the combined code string of all generated files.
      */
-    public fun getCombinedSource(): String =
+    fun getCombinedSource(): String =
         files.joinToString("\n\n// ==========================================\n\n") {
             "// File: ${it.fileName}\n${it.content}"
         }
@@ -90,15 +90,15 @@ public data class CstGeneratorResult(
  * Generator that transforms a [CstSchema] into high-performance, flat-tree Kotlin code
  * with value-class handles and context-parameter getters using [CstKotlinPoetGenerator].
  */
-public class CstCodeGenerator(
-    public val config: CstGeneratorConfig = CstGeneratorConfig(),
+class CstCodeGenerator(
+    val config: CstGeneratorConfig = CstGeneratorConfig(),
 ) {
     private val poetGenerator = CstKotlinPoetGenerator(config)
 
     /**
      * Generates Kotlin source files from the provided [schema] via KotlinPoet [FileSpec]s.
      */
-    public fun generate(schema: CstSchema): CstGeneratorResult {
+    fun generate(schema: CstSchema): CstGeneratorResult {
         val specs = poetGenerator.generateFileSpecs(schema)
         val files = specs.map { spec ->
             val sb = StringBuilder()
@@ -116,6 +116,6 @@ public class CstCodeGenerator(
     /**
      * Directly returns the generated KotlinPoet [FileSpec]s for [schema].
      */
-    public fun generateFileSpecs(schema: CstSchema): List<FileSpec> =
+    fun generateFileSpecs(schema: CstSchema): List<FileSpec> =
         poetGenerator.generateFileSpecs(schema)
 }

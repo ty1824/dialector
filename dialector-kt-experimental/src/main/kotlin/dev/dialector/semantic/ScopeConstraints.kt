@@ -6,21 +6,21 @@ import dev.dialector.syntax.NodeReference
 /**
  * Describes how scopes can be passed between nodes.
  */
-public interface PropagationType
+interface PropagationType
 
 /**
  * A propagation type where a parent node passes a scope to a child node.
  */
-public object Parent : PropagationType
+object Parent : PropagationType
 
-public interface ScopeVariable : SemanticVariable {
+interface ScopeVariable : SemanticVariable {
     val name: String
 }
 
 /**
  * Declares that this scope will inherit elements from the given scope.
  */
-public data class InheritScopeConstraint(
+data class InheritScopeConstraint(
     val scope: ScopeVariable,
     val inheritFrom: ScopeVariable,
     val label: String,
@@ -29,7 +29,7 @@ public data class InheritScopeConstraint(
 /**
  * Declares an element in the context of the scope and namespace.
  */
-public data class DeclareElementConstraint(
+data class DeclareElementConstraint(
     val scope: ScopeVariable,
     val namespace: Namespace,
     val element: Node,
@@ -39,7 +39,7 @@ public data class DeclareElementConstraint(
 /**
  * Declares a namespaced alias for an element in the given scope and namespace.
  */
-public data class AliasElementConstraint(
+data class AliasElementConstraint(
     val scope: ScopeVariable,
     val namespace: Namespace,
     val original: String,
@@ -50,7 +50,7 @@ public data class AliasElementConstraint(
 /**
  * Declares a named reference in the context of a scope and namespace.
  */
-public data class ReferenceIdentifierConstraint(
+data class ReferenceIdentifierConstraint(
     /** The [ScopeVariable] the reference should be looked up in */
     val scope: ScopeVariable,
     /** The [Namespace] the search should use */
@@ -59,16 +59,16 @@ public data class ReferenceIdentifierConstraint(
     val reference: NodeReference<out Node>,
 ) : SemanticConstraint
 
-public object Scopes : ConstraintCreator {
-    public fun ScopeVariable.inherit(inheritFrom: ScopeVariable, label: String): InheritScopeConstraint =
+object Scopes : ConstraintCreator {
+    fun ScopeVariable.inherit(inheritFrom: ScopeVariable, label: String): InheritScopeConstraint =
         InheritScopeConstraint(this, inheritFrom, label)
 
-    public fun ScopeVariable.declare(namespace: Namespace, element: Node, name: String): DeclareElementConstraint =
+    fun ScopeVariable.declare(namespace: Namespace, element: Node, name: String): DeclareElementConstraint =
         DeclareElementConstraint(this, namespace, element, name)
 
-    public fun ScopeVariable.alias(namespace: Namespace, original: String, aliasNamespace: Namespace, alias: String): AliasElementConstraint =
+    fun ScopeVariable.alias(namespace: Namespace, original: String, aliasNamespace: Namespace, alias: String): AliasElementConstraint =
         AliasElementConstraint(this, namespace, original, aliasNamespace, alias)
 
-    public fun ScopeVariable.reference(namespace: Namespace, reference: NodeReference<out Node>): ReferenceIdentifierConstraint =
+    fun ScopeVariable.reference(namespace: Namespace, reference: NodeReference<out Node>): ReferenceIdentifierConstraint =
         ReferenceIdentifierConstraint(this, namespace, reference)
 }

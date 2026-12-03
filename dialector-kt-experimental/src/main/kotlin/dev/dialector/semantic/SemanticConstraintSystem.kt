@@ -32,47 +32,47 @@ import dev.dialector.util.TypesafeClause
 /**
  * A variable in the semantic constraint system.
  */
-public interface SemanticVariable
+interface SemanticVariable
 
 /**
  * A constraint on one or more elements in the semantic constraint system.
  */
-public interface SemanticConstraint
+interface SemanticConstraint
 
-public interface Origin
+interface Origin
 
-public interface ConstraintCreator
+interface ConstraintCreator
 
-public interface SemanticRule<T : Node, C : SemanticRuleContext> {
-    public val name: String
-    public val isValidFor: NodeClause<T, C>
-    public val rule: C.(node: T) -> Unit
+interface SemanticRule<T : Node, C : SemanticRuleContext> {
+    val name: String
+    val isValidFor: NodeClause<T, C>
+    val rule: C.(node: T) -> Unit
 
     @Suppress("UNCHECKED_CAST")
-    public operator fun invoke(node: Node, context: C) {
+    operator fun invoke(node: Node, context: C) {
         if (isValidFor(node, context)) context.rule(node as T)
     }
 }
 
 context(RuleContextProvider<C>)
-public fun <T : Node, C : SemanticRuleContext> NodeClause<T, C>.evaluateSemantics(name: String, semantics: C.(node: T) -> Unit): SemanticRule<T, C> =
+fun <T : Node, C : SemanticRuleContext> NodeClause<T, C>.evaluateSemantics(name: String, semantics: C.(node: T) -> Unit): SemanticRule<T, C> =
     object : SemanticRule<T, C> {
         override val name = name
         override val isValidFor = this@evaluateSemantics
         override val rule = semantics
     }
 
-public interface Namespace {
-    public val name: String
+interface Namespace {
+    val name: String
 }
 
-public class SimpleNamespace(override val name: String) : Namespace
+class SimpleNamespace(override val name: String) : Namespace
 
 /**
  * A constraint indicating that a type variable's value should be assigned to the result
  * of a type scope lookup.
  */
-public data class ReferencedTypeConstraint(
+data class ReferencedTypeConstraint(
     val scope: ScopeVariable,
     val namespace: Namespace,
     val reference: NodeReference<out Node>,
@@ -83,7 +83,7 @@ public data class ReferencedTypeConstraint(
  * A constraint indicating that a scope should inherit elements from the
  * given type's published scope.
  */
-public data class TypeScopeConstraint(
+data class TypeScopeConstraint(
     /** The scope that will inherit from the type's scope. */
     val scope: ScopeVariable,
     /** The type from which to derive the scope. */
@@ -97,32 +97,32 @@ public data class TypeScopeConstraint(
  *
  * Can be used to override the type of an element previously specified in a parent scope.
  */
-public data class DeclareElementTypeConstraint(
+data class DeclareElementTypeConstraint(
     val scope: ScopeVariable,
     val namespace: Namespace,
     val name: String,
     val type: Type,
 ) : SemanticConstraint
 
-public object TypeScopes : ConstraintCreator {
-    public fun ScopeVariable.referenceType(namespace: Namespace, target: NodeReference<out Node>, variable: TypeVariable): ReferencedTypeConstraint =
+object TypeScopes : ConstraintCreator {
+    fun ScopeVariable.referenceType(namespace: Namespace, target: NodeReference<out Node>, variable: TypeVariable): ReferencedTypeConstraint =
         ReferencedTypeConstraint(this, namespace, target, variable)
 
-    public fun ScopeVariable.inheritTypeScope(type: Type, label: String): TypeScopeConstraint =
+    fun ScopeVariable.inheritTypeScope(type: Type, label: String): TypeScopeConstraint =
         TypeScopeConstraint(this, type, label)
 
-    public fun ScopeVariable.declareTypeElement(namespace: Namespace, name: String, type: Type): DeclareElementTypeConstraint =
+    fun ScopeVariable.declareTypeElement(namespace: Namespace, name: String, type: Type): DeclareElementTypeConstraint =
         DeclareElementTypeConstraint(this, namespace, name, type)
 }
 
-public interface SemanticRuleContext {
+interface SemanticRuleContext {
 
-    public val node: Node?
+    val node: Node?
 
     /**
      * Creates a new [ScopeVariable].
      */
-    public fun scope(name: String): ScopeVariable
+    fun scope(name: String): ScopeVariable
 
     /**
      * Propagates a given [ScopeVariable] to a [Node].
@@ -131,51 +131,51 @@ public interface SemanticRuleContext {
      * @param node The [Node] to propagate the scope to.
      * @param type The [PropagationType] of scope being propagated. Defaults to [Parent]
      */
-    public fun propagateScope(scope: ScopeVariable, node: Node, type: PropagationType = Parent)
+    fun propagateScope(scope: ScopeVariable, node: Node, type: PropagationType = Parent)
 
     /**
      * Receives a propagated [ScopeVariable] of the given type.
      */
-    public fun receiveScope(type: PropagationType = Parent): ScopeVariable
+    fun receiveScope(type: PropagationType = Parent): ScopeVariable
 
     /**
      * Creates a new [TypeVariable]
      */
-    public fun typeVar(): TypeVariable
+    fun typeVar(): TypeVariable
 
     /**
      * Creates or retrieves the [TypeVariable] for the given node.
      */
-    public fun typeOf(node: Node): TypeVariable
+    fun typeOf(node: Node): TypeVariable
 
-    public fun propagateTypeScope(scope: ScopeVariable, type: Type)
+    fun propagateTypeScope(scope: ScopeVariable, type: Type)
 
     /**
      * Retrieves the [ScopeVariable] associated with a [Type]
      */
-    public fun typeScope(type: Type): ScopeVariable
+    fun typeScope(type: Type): ScopeVariable
 
     /**
      * Creates a new [SemanticConstraint] using the specified creator.
      */
-    public fun <T : ConstraintCreator> constraint(creator: T, routine: T.() -> SemanticConstraint)
+    fun <T : ConstraintCreator> constraint(creator: T, routine: T.() -> SemanticConstraint)
 }
 
-public class SemanticConstraintSystem(public val constraints: Map<Node, List<SemanticConstraint>>)
+class SemanticConstraintSystem(val constraints: Map<Node, List<SemanticConstraint>>)
 
 /**
  * A clause that matches against [SemanticConstraint]s.
  */
-public interface ConstraintClause<T : SemanticConstraint> : TypesafeClause<T> {
+interface ConstraintClause<T : SemanticConstraint> : TypesafeClause<T> {
     @Suppress("UNCHECKED_CAST")
-    public operator fun invoke(candidate: SemanticConstraint): Boolean =
+    operator fun invoke(candidate: SemanticConstraint): Boolean =
         clauseClass.isInstance(candidate) && constraint(candidate as T)
 }
 
 /**
  * Creates a [ConstraintClause] that matches against a specific [SemanticConstraint] instance.
  */
-public fun <T : SemanticConstraint> given(forConstraint: T): ConstraintClause<T> =
+fun <T : SemanticConstraint> given(forConstraint: T): ConstraintClause<T> =
     object : InstanceClause<T>(forConstraint), ConstraintClause<T> {
         override fun invoke(candidate: SemanticConstraint): Boolean = forConstraint == candidate
     }
@@ -183,7 +183,7 @@ public fun <T : SemanticConstraint> given(forConstraint: T): ConstraintClause<T>
 /**
  * Creates a [ConstraintClause] that matches against a subclass of [SemanticConstraint].
  */
-public inline fun <reified T : SemanticConstraint> given(): ConstraintClause<T> =
+inline fun <reified T : SemanticConstraint> given(): ConstraintClause<T> =
     object : ClassifierClause<T>(T::class), ConstraintClause<T> {
         override fun invoke(candidate: SemanticConstraint): Boolean = clauseClass.isInstance(candidate)
     }
@@ -191,33 +191,33 @@ public inline fun <reified T : SemanticConstraint> given(): ConstraintClause<T> 
 /**
  * Creates a [ConstraintClause] that matches constraints against a given predicate.
  */
-public inline fun <reified T : SemanticConstraint> given(crossinline predicate: (T) -> Boolean): ConstraintClause<T> =
+inline fun <reified T : SemanticConstraint> given(crossinline predicate: (T) -> Boolean): ConstraintClause<T> =
     object : ConstraintClause<T> {
         override val clauseClass = T::class
         override fun constraint(candidate: T): Boolean = predicate(candidate)
     }
 
-public interface ReductionContext {
-    public fun <T : ConstraintCreator> constraint(creator: T, routine: T.() -> SemanticConstraint)
-    public fun bound(routine: BoundCreator.() -> Bound)
-    public fun scoping(routine: ScopeGraph.() -> Unit)
+interface ReductionContext {
+    fun <T : ConstraintCreator> constraint(creator: T, routine: T.() -> SemanticConstraint)
+    fun bound(routine: BoundCreator.() -> Bound)
+    fun scoping(routine: ScopeGraph.() -> Unit)
 }
 
-public interface ReductionRule<T : SemanticConstraint> {
-    public val name: String
-    public val isValidFor: ConstraintClause<T>
-    public val reduce: ReductionContext.(constraint: T) -> Unit
+interface ReductionRule<T : SemanticConstraint> {
+    val name: String
+    val isValidFor: ConstraintClause<T>
+    val reduce: ReductionContext.(constraint: T) -> Unit
 }
 
-public class ConstraintSolver {
-    public fun reduce() {
+class ConstraintSolver {
+    fun reduce() {
     }
 
-    public fun incorporate() {}
+    fun incorporate() {}
 }
 
-public typealias RelationalConstraintClause = (TypeRelationConstraint) -> Boolean
-public typealias ReductionRoutine = ReductionContext.(constraint: TypeRelationConstraint) -> Unit
+typealias RelationalConstraintClause = (TypeRelationConstraint) -> Boolean
+typealias ReductionRoutine = ReductionContext.(constraint: TypeRelationConstraint) -> Unit
 
 private class SimpleReductionRule<T : SemanticConstraint>(
     override val name: String,
@@ -225,48 +225,48 @@ private class SimpleReductionRule<T : SemanticConstraint>(
     override val reduce: ReductionContext.(T) -> Unit,
 ) : ReductionRule<T>
 
-public fun <T : SemanticConstraint> ConstraintClause<T>.reducesTo(name: String, routine: ReductionContext.(T) -> Unit): ReductionRule<T> =
+fun <T : SemanticConstraint> ConstraintClause<T>.reducesTo(name: String, routine: ReductionContext.(T) -> Unit): ReductionRule<T> =
     SimpleReductionRule(name, this, routine)
 
-public val redundantElimination: ReductionRule<TypeRelationConstraint> =
+val redundantElimination: ReductionRule<TypeRelationConstraint> =
     given<TypeRelationConstraint> { it.left == it.right }.reducesTo("identity") {
         /* Nothing */
     }
 
-public val leftReduction: ReductionRule<TypeRelationConstraint> =
+val leftReduction: ReductionRule<TypeRelationConstraint> =
     given<TypeRelationConstraint> { it.left is TypeVariable }.reducesTo("leftReduction") {
         bound { BaseBound(it.relation, it.left as TypeVariable, it.right) }
     }
-public val rightReduction: ReductionRule<TypeRelationConstraint> =
+val rightReduction: ReductionRule<TypeRelationConstraint> =
     given<TypeRelationConstraint> { it.right is TypeVariable }.reducesTo("rightReduction") {
         bound { BaseBound(it.relation.opposite(), it.right as TypeVariable, it.left) }
     }
 
-public val inheritScope: ReductionRule<InheritScopeConstraint> =
+val inheritScope: ReductionRule<InheritScopeConstraint> =
     given<InheritScopeConstraint>().reducesTo("inheritScope") {
         scoping { inherit(it.scope, it.inheritFrom, it.label) }
     }
 
-public val declareElement: ReductionRule<DeclareElementConstraint> =
+val declareElement: ReductionRule<DeclareElementConstraint> =
     given<DeclareElementConstraint>().reducesTo("declareElement") {
         scoping { declare(it.scope, it.element, it.name, it.namespace) }
     }
 
-public val aliasElement: ReductionRule<AliasElementConstraint> =
+val aliasElement: ReductionRule<AliasElementConstraint> =
     given<AliasElementConstraint>().reducesTo("aliasElement") {
         TODO("Need to implement aliasing")
     }
 
-public val referenceIdentifier: ReductionRule<ReferenceIdentifierConstraint> =
+val referenceIdentifier: ReductionRule<ReferenceIdentifierConstraint> =
     given<ReferenceIdentifierConstraint>().reducesTo("referenceIdentifier") {
         scoping { reference(it.reference, it.scope, it.namespace) }
     }
 
-public val declareTypeElement: ReductionRule<DeclareElementTypeConstraint> =
+val declareTypeElement: ReductionRule<DeclareElementTypeConstraint> =
     given<DeclareElementTypeConstraint>().reducesTo("declareElementType") {
     }
 
-public interface Bound {
+interface Bound {
     val relation: TypeRelation
     val variable: TypeVariable
     val boundingType: Type
@@ -275,7 +275,7 @@ public interface Bound {
     fun upperType(): Type = if (relation == TypeRelation.SUBTYPE || relation == TypeRelation.EQUIVALENT) boundingType else variable
 }
 
-public data class BaseBound(
+data class BaseBound(
     override val relation: TypeRelation,
     override val variable: TypeVariable,
     override val boundingType: Type,
