@@ -188,6 +188,33 @@ class DatabaseTest {
         assertEquals(0, downstreamCounter.checkAndReset())
     }
 
+    @Test
+    fun `verification does not leak transitive dependencies into active query frame`() {
+        val isPositive by defineQuery<Boolean>("isPositive") {
+            query(someInputTimesTwo) > 0
+        }
+        val dependentCounter = InvocationCounter()
+        val dependent by defineQuery<Int>("dependent") {
+            dependentCounter.increment()
+            if (query(isPositive)) 1 else 0
+        }
+
+        // Rev 1: cache someInputTimesTwo (10) and isPositive (true); dependent is not cached yet
+        database.set(someInput, 5)
+        assertEquals(true, database.query(isPositive))
+
+        // Rev 2: change input so verifying isPositive during dependent's execution re-runs someInputTimesTwo
+        database.set(someInput, 10)
+        assertEquals(1, database.query(dependent))
+        assertEquals(1, dependentCounter.checkAndReset())
+
+        // Rev 3: change input again; someInputTimesTwo changes (20 -> 40) but isPositive still returns true.
+        // If someInputTimesTwo leaked into dependent's dependencies, dependent would recompute here.
+        database.set(someInput, 20)
+        assertEquals(1, database.query(dependent))
+        assertEquals(0, dependentCounter.checkAndReset())
+    }
+
     val cyclicQuery: QueryDefinition<Int, Int> by defineQuery { arg ->
         arg + query(cyclicQuery, arg)
     }

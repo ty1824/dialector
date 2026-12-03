@@ -117,15 +117,11 @@ class QueryDatabaseImpl : QueryDatabase {
         val queryKey = QueryKey(queryDef, key)
         val queryStorage = getQueryStorage(queryDef)
 
-        return when (val existingValue = queryStorage[key]) {
-            is InputValue<V> -> {
-                context.addDependency(queryKey)
-                existingValue.value
-            }
+        val result = when (val existingValue = queryStorage[key]) {
+            is InputValue<V> -> existingValue.value
 
             is DerivedValue<V> -> {
                 if (verify(context, existingValue)) {
-                    context.addDependency(queryKey)
                     existingValue.value
                 } else {
                     execute(context, queryKey, existingValue)
@@ -134,6 +130,9 @@ class QueryDatabaseImpl : QueryDatabase {
 
             null -> execute(context, queryKey)
         }
+
+        context.addDependency(queryKey)
+        return result
     }
 
     private fun <K : Any, V> execute(
@@ -236,14 +235,7 @@ class QueryDatabaseImpl : QueryDatabase {
             queryStack.add(QueryFrame(key))
         }
 
-        override fun popFrame(): QueryFrame<*> {
-            val endedFrame = queryStack.removeLast()
-            queryStack.lastOrNull()?.let { priorFrame ->
-                // the completed query is a dependency of the one above it
-                priorFrame.dependencies += endedFrame.queryKey
-            }
-            return endedFrame
-        }
+        override fun popFrame(): QueryFrame<*> = queryStack.removeLast()
 
         override fun addDependency(key: QueryKey<*, *>) {
             queryStack.lastOrNull()?.let { frame ->
