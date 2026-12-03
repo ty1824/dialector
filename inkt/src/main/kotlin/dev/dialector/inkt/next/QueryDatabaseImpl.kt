@@ -111,23 +111,33 @@ class QueryDatabaseImpl : QueryDatabase {
     private fun <K : Any, V> getQueryStorage(query: QueryDefinition<K, V>): MutableMap<K, Value<V>> =
         storage.computeIfAbsent(query) { mutableMapOf<K, Value<V>>() } as MutableMap<K, Value<V>>
 
-    private fun <K : Any, V> get(queryKey: QueryKey<K, V>): Value<V>? = getQueryStorage(queryKey.queryDef)[queryKey.key]
+    @Suppress("UNCHECKED_CAST")
+    private fun <K : Any, V> getQueryStorageOrNull(query: QueryDefinition<K, V>): MutableMap<K, Value<V>>? =
+        storage[query] as MutableMap<K, Value<V>>?
+
+    private fun <K : Any, V> get(queryKey: QueryKey<K, V>): Value<V>? =
+        getQueryStorageOrNull(queryKey.queryDef)?.get(queryKey.key)
+
+    private fun nextRevision(): Int {
+        check(currentRevision < Int.MAX_VALUE) { "Database revision overflow." }
+        return ++currentRevision
+    }
 
     private fun <K : Any, V> set(inputDef: QueryDefinition<K, V>, key: K, value: V) {
         val queryStorage = getQueryStorage(inputDef)
         when (val currentValue = queryStorage[key]) {
-            null -> queryStorage[key] = InputValue(value, ++currentRevision)
+            null -> queryStorage[key] = InputValue(value, nextRevision())
             is InputValue -> {
                 // Only register a change if the value actually has changed
                 if (currentValue.value != value) {
                     currentValue.value = value
-                    currentValue.changedAt = ++currentRevision
+                    currentValue.changedAt = nextRevision()
                 }
             }
             else -> {
                 // If the new input value is equivalent to the existing value, backdate it.
                 val revision = if (currentValue.value != value) {
-                    ++currentRevision
+                    nextRevision()
                 } else {
                     currentValue.changedAt
                 }
@@ -137,8 +147,9 @@ class QueryDatabaseImpl : QueryDatabase {
     }
 
     private fun <K : Any, V> remove(inputDef: QueryDefinition<K, V>, key: K) {
-        getQueryStorage(inputDef).remove(key)
-        ++currentRevision
+        if (getQueryStorageOrNull(inputDef)?.remove(key) != null) {
+            nextRevision()
+        }
     }
 
     /**
@@ -152,9 +163,8 @@ class QueryDatabaseImpl : QueryDatabase {
      */
     private fun <K : Any, V> fetch(context: QueryExecutionContext, queryDef: QueryDefinition<K, V>, key: K): V {
         val queryKey = QueryKey(queryDef, key)
-        val queryStorage = getQueryStorage(queryDef)
 
-        val result = when (val existingValue = queryStorage[key]) {
+        val result = when (val existingValue = getQueryStorageOrNull(queryDef)?.get(key)) {
             is InputValue<V> -> existingValue.value
 
             is DerivedValue<V> -> {
