@@ -21,7 +21,7 @@ internal data class DerivedValue<V>(
 
 internal class QueryFrame<K : Any>(
     val queryKey: QueryKey<K, *>,
-    val dependencies: MutableList<QueryKey<*, *>> = mutableListOf(),
+    val dependencies: MutableSet<QueryKey<*, *>> = linkedSetOf(),
 )
 
 internal interface QueryExecutionContext : QueryContext {
