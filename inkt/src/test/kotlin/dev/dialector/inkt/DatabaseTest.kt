@@ -355,10 +355,10 @@ class DatabaseTest {
             |  kotlin.Unit to InputValue(value=100, changedAt=3)
             |Query store: QueryDefinition(otherInput)
             |  kotlin.Unit to InputValue(value=10, changedAt=2)
-            |Query store: QueryDefinition(otherTransitive)
-            |  kotlin.Unit to DerivedValue(value=20, dependencies=[(derived2, kotlin.Unit), (otherInput, kotlin.Unit)], verifiedAt=2, changedAt=2)
             |Query store: QueryDefinition(derived2)
             |  kotlin.Unit to DerivedValue(value=10, dependencies=[(daInput, kotlin.Unit)], verifiedAt=2, changedAt=2)
+            |Query store: QueryDefinition(otherTransitive)
+            |  kotlin.Unit to DerivedValue(value=20, dependencies=[(derived2, kotlin.Unit), (otherInput, kotlin.Unit)], verifiedAt=2, changedAt=2)
             |=========================
             |
         """.trimMargin()
