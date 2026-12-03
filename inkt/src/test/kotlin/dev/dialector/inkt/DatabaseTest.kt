@@ -279,6 +279,43 @@ class DatabaseTest {
         assertEquals(0, database.query(dependent))
     }
 
+    @Test
+    fun `transaction context cannot be used after transaction ends or from another thread`() {
+        database.set(someInput, 5)
+
+        val escapedRead = database.readTransaction { this }
+        assertFails { escapedRead.query(someInput) }
+
+        val escapedWrite = database.writeTransaction { this }
+        assertFails { escapedWrite.query(someInput) }
+        assertFails { escapedWrite.set(someInput, 10) }
+        assertFails { escapedWrite.remove(someInput) }
+
+        database.writeTransaction {
+            var threadFailure: Throwable? = null
+            val thread = Thread {
+                try {
+                    query(someInput)
+                } catch (e: Throwable) {
+                    threadFailure = e
+                }
+            }
+            thread.start()
+            thread.join()
+            assertEquals(IllegalStateException::class, threadFailure?.let { it::class })
+        }
+    }
+
+    @Test
+    fun `mutating database during query execution throws`() {
+        val mutatingQuery by defineQuery<Int>("mutatingQuery") {
+            database.set(someInput, 42)
+            query(someInput)
+        }
+
+        assertFails { database.query(mutatingQuery) }
+    }
+
     val cyclicQuery: QueryDefinition<Int, Int> by defineQuery { arg ->
         arg + query(cyclicQuery, arg)
     }
