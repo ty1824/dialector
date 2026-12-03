@@ -139,6 +139,55 @@ class DatabaseTest {
         assertEquals(6, database.query(doubleArgument, 3))
     }
 
+    @Test
+    fun `stale result after removing explicit override on derived query`() {
+        database.set(someInput, 10) // rev 1: someInput.changedAt = 1
+        database.set(otherInput, 1) // rev 2: otherInput.changedAt = 2
+        database.set(someInputTimesTwo, 999) // rev 3: override derived query
+
+        // Evaluates at rev 3 (verifiedAt = 3, changedAt = 3)
+        assertEquals(1000, database.query(otherTransitive))
+
+        // Remove override at rev 4
+        database.remove(someInputTimesTwo)
+
+        // Re-evaluate intermediate query directly: recomputes 20 at rev 4
+        assertEquals(20, database.query(someInputTimesTwo))
+
+        // Downstream query sees someInputTimesTwo.changedAt (4) > otherTransitive.verifiedAt (3) and recomputes
+        assertEquals(21, database.query(otherTransitive))
+    }
+
+    @Test
+    fun `backdating works for null query results`() {
+        val nullableCounter = InvocationCounter()
+        val nullableDerived by defineQuery<Int?>("nullableDerived") {
+            nullableCounter.increment()
+            val input = query(someInput)
+            if (input > 0) null else input
+        }
+        val downstreamCounter = InvocationCounter()
+        val downstream by defineQuery<Int>("nullableDownstream") {
+            downstreamCounter.increment()
+            query(nullableDerived) ?: -1
+        }
+
+        database.set(someInput, 1)
+        assertEquals(-1, database.query(downstream))
+        assertEquals(1, nullableCounter.checkAndReset())
+        assertEquals(1, downstreamCounter.checkAndReset())
+
+        // Change input so nullableDerived recomputes, but still produces null
+        database.set(someInput, 2)
+        assertEquals(null, database.query(nullableDerived))
+        assertEquals(1, nullableCounter.checkAndReset())
+
+        // Downstream should not recompute because null was backdated to the original revision
+        assertEquals(-1, database.query(downstream))
+        assertEquals(0, nullableCounter.checkAndReset())
+        assertEquals(0, downstreamCounter.checkAndReset())
+    }
+
     val cyclicQuery: QueryDefinition<Int, Int> by defineQuery { arg ->
         arg + query(cyclicQuery, arg)
     }
@@ -181,7 +230,7 @@ class DatabaseTest {
             |Query store: QueryDefinition(otherTransitive)
             |  kotlin.Unit to DerivedValue(value=20, dependencies=[(derived2, kotlin.Unit), (otherInput, kotlin.Unit)], verifiedAt=2, changedAt=2)
             |Query store: QueryDefinition(derived2)
-            |  kotlin.Unit to DerivedValue(value=10, dependencies=[(daInput, kotlin.Unit)], verifiedAt=2, changedAt=1)
+            |  kotlin.Unit to DerivedValue(value=10, dependencies=[(daInput, kotlin.Unit)], verifiedAt=2, changedAt=2)
             |=========================
             |
         """.trimMargin()

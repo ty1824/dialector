@@ -21,7 +21,6 @@ internal data class DerivedValue<V>(
 
 internal class QueryFrame<K : Any>(
     val queryKey: QueryKey<K, *>,
-    var maxRevision: Int = 0,
     val dependencies: MutableList<QueryKey<*, *>> = mutableListOf(),
 )
 
@@ -30,9 +29,9 @@ internal interface QueryExecutionContext : QueryContext {
     fun popFrame(): QueryFrame<*>
 
     /**
-     * Adds a dependency and adds its changedAt revision to the current frame.
+     * Adds a dependency to the current frame.
      */
-    fun addDependency(key: QueryKey<*, *>, revision: Int)
+    fun addDependency(key: QueryKey<*, *>)
 }
 
 internal inline fun <T> QueryExecutionContext.withFrame(key: QueryKey<*, *>, block: () -> T): Pair<T, QueryFrame<*>> {
@@ -120,13 +119,13 @@ class QueryDatabaseImpl : QueryDatabase {
 
         return when (val existingValue = queryStorage[key]) {
             is InputValue<V> -> {
-                context.addDependency(queryKey, existingValue.changedAt)
+                context.addDependency(queryKey)
                 existingValue.value
             }
 
             is DerivedValue<V> -> {
                 if (verify(context, existingValue)) {
-                    context.addDependency(queryKey, existingValue.changedAt)
+                    context.addDependency(queryKey)
                     existingValue.value
                 } else {
                     execute(context, queryKey, existingValue)
@@ -151,11 +150,11 @@ class QueryDatabaseImpl : QueryDatabase {
         assert(queryRevision == currentRevision) { "Database revision was modified during query execution." }
 
         val queryStorage = getQueryStorage(definition)
-        val changedAt = if (storage?.value != null && storage.value == value) {
+        val changedAt = if (storage != null && storage.value == value) {
             // If the new value is equivalent to the previous value, backdate to the previous value's changedAt
             storage.changedAt
         } else {
-            frame.maxRevision
+            queryRevision
         }
         queryStorage[key] = DerivedValue(value, frame.dependencies.toList(), queryRevision, changedAt)
 
@@ -242,19 +241,13 @@ class QueryDatabaseImpl : QueryDatabase {
             queryStack.lastOrNull()?.let { priorFrame ->
                 // the completed query is a dependency of the one above it
                 priorFrame.dependencies += endedFrame.queryKey
-                if (priorFrame.maxRevision < endedFrame.maxRevision) {
-                    priorFrame.maxRevision = endedFrame.maxRevision
-                }
             }
             return endedFrame
         }
 
-        override fun addDependency(key: QueryKey<*, *>, revision: Int) {
+        override fun addDependency(key: QueryKey<*, *>) {
             queryStack.lastOrNull()?.let { frame ->
                 frame.dependencies += key
-                if (frame.maxRevision < revision) {
-                    frame.maxRevision = revision
-                }
             }
         }
     }
