@@ -36,7 +36,13 @@ internal interface QueryExecutionContext : QueryContext {
 
 internal inline fun <T> QueryExecutionContext.withFrame(key: QueryKey<*, *>, block: () -> T): Pair<T, QueryFrame<*>> {
     pushFrame(key)
-    return block() to popFrame()
+    lateinit var frame: QueryFrame<*>
+    val result = try {
+        block()
+    } finally {
+        frame = popFrame()
+    }
+    return result to frame
 }
 
 class QueryDatabaseImpl : QueryDatabase {
