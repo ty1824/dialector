@@ -174,9 +174,7 @@ class QueryDatabaseImpl : QueryDatabase {
         val noDepsChanged = value.dependencies.none { dep ->
             // If the dependency exists, check if it may have changed.
             // If it does not exist, it has "changed" (likely removed) and thus must be recomputed.
-            get(dep)?.let {
-                maybeChangedAfter(context, dep, it, value.verifiedAt)
-            } ?: true
+            maybeChangedAfter(context, dep, value.verifiedAt)
         }
 
         return if (noDepsChanged) {
@@ -190,19 +188,25 @@ class QueryDatabaseImpl : QueryDatabase {
     /**
      * Checks if a value may have changed as of the given revision.
      */
-    private fun maybeChangedAfter(
+    private fun <K : Any, V> maybeChangedAfter(
         context: QueryExecutionContext,
-        key: QueryKey<*, *>,
-        value: Value<*>,
+        key: QueryKey<K, V>,
         asOfRevision: Int,
     ): Boolean {
-        // If the value is not derived (is an input) or is a verified derived value, return if it has changed
-        if (value !is DerivedValue<*> || verify(context, value)) {
-            return value.changedAt > asOfRevision
+        val value = get(key) ?: return true
+
+        // If this dependency already changed after asOfRevision, the caller is definitely stale.
+        if (value.changedAt > asOfRevision) {
+            return true
+        }
+
+        // If the value is not derived (is an input) or is a verified derived value, it hasn't changed.
+        if (value !is DerivedValue<V> || verify(context, value)) {
+            return false
         }
 
         // If the value is not verified, re-run and check if it produces the same result.
-        val newValue = execute(context, key)
+        val newValue = execute(context, key, value)
         return value.value != newValue
     }
 

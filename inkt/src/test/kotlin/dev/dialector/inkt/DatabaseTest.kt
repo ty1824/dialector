@@ -215,6 +215,70 @@ class DatabaseTest {
         assertEquals(0, dependentCounter.checkAndReset())
     }
 
+    @Test
+    fun `backdating during verification preserves changedAt for other dependents`() {
+        val isPositiveCounter = InvocationCounter()
+        val isPositive by defineQuery<Boolean>("isPositive") {
+            isPositiveCounter.increment()
+            query(someInput) > 0
+        }
+        val dependentACounter = InvocationCounter()
+        val dependentA by defineQuery<Int>("dependentA") {
+            dependentACounter.increment()
+            if (query(isPositive)) 1 else 0
+        }
+        val dependentBCounter = InvocationCounter()
+        val dependentB by defineQuery<Int>("dependentB") {
+            dependentBCounter.increment()
+            if (query(isPositive)) 10 else 20
+        }
+
+        // Rev 1: evaluate both dependents
+        database.set(someInput, 5)
+        assertEquals(1, database.query(dependentA))
+        assertEquals(10, database.query(dependentB))
+        assertEquals(1, isPositiveCounter.checkAndReset())
+        assertEquals(1, dependentACounter.checkAndReset())
+        assertEquals(1, dependentBCounter.checkAndReset())
+
+        // Rev 2: input changes, but isPositive still evaluates to true
+        database.set(someInput, 10)
+
+        // Verifying dependentA re-executes isPositive and should backdate its changedAt to rev 1
+        assertEquals(1, database.query(dependentA))
+        assertEquals(1, isPositiveCounter.checkAndReset())
+        assertEquals(0, dependentACounter.checkAndReset())
+
+        // Verifying dependentB should see isPositive's backdated changedAt (1 <= 1) and skip recomputation
+        assertEquals(10, database.query(dependentB))
+        assertEquals(0, isPositiveCounter.checkAndReset())
+        assertEquals(0, dependentBCounter.checkAndReset())
+    }
+
+    @Test
+    fun `stale result when dependency changed in an earlier revision then backdated on re-verification`() {
+        val isPositive by defineQuery<Boolean>("isPositive") {
+            query(someInput) > 0
+        }
+        val dependent by defineQuery<Int>("dependent") {
+            if (query(isPositive)) 1 else 0
+        }
+
+        // Rev 1: isPositive = true (changedAt = 1), dependent = 1 (verifiedAt = 1)
+        database.set(someInput, 5)
+        assertEquals(1, database.query(dependent))
+
+        // Rev 2: isPositive changes to false (changedAt = 2, verifiedAt = 2); dependent is NOT queried
+        database.set(someInput, -5)
+        assertEquals(false, database.query(isPositive))
+
+        // Rev 3: someInput changes again, isPositive still evaluates to false (backdated to changedAt = 2)
+        database.set(someInput, -10)
+
+        // dependent (verifiedAt = 1) must recompute because isPositive changed at rev 2 (> 1)
+        assertEquals(0, database.query(dependent))
+    }
+
     val cyclicQuery: QueryDefinition<Int, Int> by defineQuery { arg ->
         arg + query(cyclicQuery, arg)
     }
